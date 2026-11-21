@@ -20,6 +20,6 @@ npm run dev
 
 ## Conventions
 
-- Source of truth: vault `writing/essays/*.md`, frontmatter: title, slug, date, publish, pullquote, description.
+- Source of truth: vault `writing/essays/*.md`, frontmatter: title, slug, date, publish, pullquote, description, topic (optional).
 - Only `publish:true` files sync into `src/content/essays/`.
-- Routes: `/` index, `/essays/:slug/`, `/rss.xml`.
+- Routes: `/` open-letter splash, `/essays/:slug/` (published posts), `/colophon/`. No RSS.
