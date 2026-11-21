@@ -1,0 +1,584 @@
+---
+import { getCollection } from 'astro:content';
+interface Props {
+  title?: string;
+  description?: string;
+  /* Band + headline text. Defaults are the letter page's copy, so '/' is
+     unchanged; /colophon/ passes its own. */
+  headline?: string;
+  eyebrow?: string;
+  /* Empty string on a page with no badge (a post with no topic) — the badge
+     element is then not rendered at all. */
+  badge?: string;
+  /* Slug of the entry whose rail title is the page you're on — marked with
+     aria-current (attribute only, no visual/geometry change). */
+  currentSlug?: string;
+}
+const {
+  title = 'wafb.xyz',
+  description = 'An open letter from wafb.xyz — Durham, NC.',
+  headline = 'headline goes here',
+  eyebrow = 'Tuesday 2026-11-17',
+  badge = 'an open letter',
+  currentSlug = '',
+} = Astro.props;
+const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
+/* Archive rail contents — every essay file, newest first. Title links to its
+   /essays/:slug/ page when published and stays plain text when not (a draft
+   must never get a route); the meta line is an optional topic chip + the pub
+   date. Publication status is not shown anywhere here; prose is never
+   rendered here. Status/topic/date come from frontmatter. */
+const essays = await getCollection('essays');
+const archive = [...essays].sort((a, b) =>
+  a.data.date < b.data.date ? 1 : a.data.date > b.data.date ? -1 : 0
+);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <style is:global define:vars={{ mono }}>
+      /* IBM Plex Mono — pulled from github.com/IBM/plex (SIL OFL) */
+      @font-face {
+        font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400;
+        font-display: swap; src: url("/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500;
+        font-display: swap; src: url("/fonts/IBMPlexMono-Medium.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600;
+        font-display: swap; src: url("/fonts/IBMPlexMono-SemiBold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "IBM Plex Mono"; font-style: normal; font-weight: 700;
+        font-display: swap; src: url("/fonts/IBMPlexMono-Bold.woff2") format("woff2");
+      }
+      :root {
+        --paper: #F4E9CF; --ink: #1A1512; --muted: #7A6A50;
+        --line: #D8CBA6; --accent: #C96F6A;
+        /* — Measured hibiscus pink —
+           Average of the pink pixels of 🌺 rendered in Apple Color Emoji
+           (canvas fillText @128px, getImageData):
+           alpha>128 AND r>g+20 AND r>b+10 AND r>100 → rgb(217,60,86)
+           n=10105 px (cross-check filter "all opaque minus leaf-green/
+           near-white": rgb(210,58,83), n=10675 — same color family).
+           SCHEME-INDEPENDENT by design: this is the emoji's own color,
+           not a paper/ink tone, so light and dark carry the SAME value.
+           (Contrast caveat: as eyebrow text it measures 3.68:1 on light
+           paper and 4.13:1 on dark paper — below AA 4.5:1. No single
+           color can clear 4.5:1 against BOTH papers: light needs
+           luminance ≤0.1434, dark needs ≥0.2077. Kept the measured hex
+           verbatim; see --hibiscus-ink for the badge's contrast fix.) */
+        --hibiscus: #D93C56;
+        /* Near-black badge ink. On --hibiscus (L=0.1865) text must have
+           luminance ≤0.00256 for 4.5:1; #070504 (L=0.00162) → 4.58:1.
+           --paper (L=0.8201) only reached 3.68:1 and --ink 4.08:1. */
+        --hibiscus-ink: #070504;
+        /* This scheme's paper at alpha 0 — gradient fade target. The
+           `transparent` keyword is rgba(0,0,0,0); interpolating toward black
+           can darken the mid-fade on WebKit builds that don't premultiply.
+           A paper-hue transparent stop cannot darken, by construction. */
+        --paper-clear: rgb(244 233 207 / 0);
+        /* — Sheet placement (consumed by body AND .frame horizontal padding) —
+           MIRRORED BUILD (left-of-center): on wide/landscape viewports the
+           typed sheet slides LEFT of center — the right gutter holds the
+           WA🌺FB return address corner, the left gutter tightens. This is the
+           exact reflection of the previous right-of-center build across the
+           viewport centerline: every horizontal value below is the old one
+           with its side negated (letter x_new = vw − letter right_old, and
+           the 3rem indent moved from the sheet's left edge to its right).
+           --sheet-pad is the symmetric gutter, unchanged from before.
+           --sheet-shift is a pure clamp (NO media query → no boundary jump):
+           0 below 48rem, +0.25px per px of viewport above it, capped 8rem.
+           Both body and .frame now pad RIGHT with `pad + 2·shift + grow` and
+           LEFT with `pad`: each content box's right edge moves left 2·shift
+           while the box narrows 2·shift, so its CENTER moves left by exactly
+           --sheet-shift — identically in both boxes. That is what keeps
+           flex-centering (.letter) and margin:0 auto (.frame-inner) resolving
+           to the same left edge (Δ0) while the whole column shifts together.
+           Narrow widths (≤756, and any viewport < 48rem) resolve shift=0 →
+           the letter box is byte-identical centered (box x=90 @756 and
+           x=19.5 @390 preserved; only the constant 3rem indent flips side).
+           --sheet-grow rides the SAME clamp (one curve, one boundary, still no
+           jump): it adds +grow to .letter/.frame-inner max-width AND +1·grow
+           to --pad-r. The grow terms cancel in the left-edge algebra, so the
+           mirrored sheet edge lands x = pad + (viewport − 2·pad − 2·shift −
+           grow − 36rem − grow)/2 (= viewport/2 − shift − 288 − grow): the
+           sheet's LEFT edge sits at a constant 96px across 48rem–80rem — the
+           exact mirror of the old constant 96px RIGHT gutter (the two 0.25
+           slopes sum to 0.5 and cancel the viewport/2 growth). Above 80rem
+           both clamps are pinned at 8rem and the left gutter grows again,
+           mirroring the old right-gutter growth.
+           REVERT TO RIGHT-OF-CENTER: swap the --pad-l/--pad-r values below,
+           move `--indent` from padding-right back to padding-left on .letter
+           and .frame-inner, and put the letterhead back in the left corner. */
+        --sheet-pad: clamp(1.25rem, 5vw, 4rem);
+        --sheet-shift: clamp(0px, (100vw - 48rem) * 0.25, 8rem);
+        --sheet-grow: clamp(0px, (100vw - 48rem) * 0.25, 8rem);
+        --pad-l: var(--sheet-pad);
+        --pad-r: calc(var(--sheet-pad) + 2 * var(--sheet-shift) + var(--sheet-grow));
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #17130F; --ink: #F4E9CF; --muted: #A99877;
+          --line: #3B322A; --accent: #E08A83;
+          /* Same measured values as light on purpose — the hibiscus pink
+             and its badge ink are properties of the emoji, not of the
+             scheme. (Deliberately NOT re-tuned for dark: darkening would
+             drop the badge's 4.58:1, lightening the light paper would
+             break the light side; see :root comment.) */
+          --hibiscus: #D93C56;
+          --hibiscus-ink: #070504;
+          --paper-clear: rgb(23 19 15 / 0);
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; border-radius: 0 !important; }
+      html { background: var(--paper); }
+      body {
+        margin: 0; background: var(--paper); color: var(--ink);
+        font-family: var(--mono); font-size: 1rem; line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        min-height: 100svh; display: flex; align-items: flex-start; justify-content: center;
+        /* align-items: flex-start, NOT center — the letter must always start
+           at the top padding, which is exactly where the fixed frame sits.
+           With `center`, a page short enough to FIT the viewport (the new
+           /essays/:slug/ posts) gets vertically centered, dropping h1 below
+           the band and turning the badge→h1 gap into 56 + (letter top −
+           frame top). Long pages (/ , /colophon/) never had free space, so
+           for them flex-start is byte-identical to what was here. */
+        /* top/bottom stay the width-only clamp (mirrors .frame's top → no load
+           jump). Horizontal: --pad-l/--pad-r — the wide-viewport left-shift
+           (mirrored; it lives on --pad-r) lives here and in .frame, so letter
+           and band move as one column. */
+        padding: clamp(2rem, 6vw, 5rem) var(--pad-r) clamp(2rem, 6vw, 5rem) var(--pad-l);
+      }
+      /* Grain overlay across the WHOLE viewport. z-index 20 puts it above the
+         frame band (z 10) and letterhead (z 11): at z-auto the band's opaque
+         background painted over the grain, so the top ~148px band lacked the
+         5% grain the rest of the page has — a measurable tone step at the
+         band edge (grained page 240,232,209 / sat 31 vs ungrained band
+         241,234,208 / sat 33 on iOS Safari) — the reported top-of-page
+         seam. Grain over text at 5% is imperceptible. */
+      body::after {
+        content: ""; position: fixed; inset: 0; pointer-events: none; opacity: 0.05;
+        z-index: 20;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      .letter { width: 100%; max-width: calc(36rem + var(--sheet-grow));
+        /* == .frame's height (1.75rem + eyebrow/badge block + 3.5rem), which is
+           now fixed and out of flow; keeps h1/body exactly where they were. */
+        padding-top: 148.375px;
+        /* Content-column indent (MIRRORED — was padding-left) — the typed page
+           stops 3rem short of the sheet's RIGHT margin while the letterhead
+           stays in the corner margin (fixed, so this padding never moves it).
+           Fixed rem (never vw) so the indent is identical at every width.
+           Custom property inherits down to the fixed .frame's .frame-inner,
+           keeping eyebrow/badge on exactly the same left edge as h1/body (Δ0)
+           and the eyebrow rule ending Δ0 with the column's right edge.
+           box-sizing:border-box keeps .letter at its max-width
+           (36rem + --sheet-grow) — only the content column indents, no
+           overflow; the sheet always stays inside the content box, which is
+           what leaves the left gutter. The sheet is narrow enough that the
+           indent reads as a gutter instead of dissolving into a near-full-width
+           block. */
+        --indent: 3rem;
+        padding-right: var(--indent);
+      }
+      /* Framing elements: fixed so they never move while the letter scrolls beneath.
+         Top offset mirrors the body's top padding (clamp matches at every width),
+         so the frame rests exactly where it loads — no jump, zero drift.
+         Full-bleed bar + inner container matching .letter keeps the rule/badge on
+         the body-text grid at all viewport widths.
+         Gradient bottom edge lets body text fade out as it slides under.
+         The `top` offset is WIDTH-only (vw) on purpose: Safari's collapsing
+         toolbar resizes the viewport HEIGHT mid-scroll, so any svh/dvh/vh in
+         `top` would drag the band around during scroll while Chrome desktop
+         (static viewport) looks perfectly still.
+         translate3d(0,0,0) pins the band to its own composited layer, so
+         WebKit's scroll-time repaints (iOS momentum / overscroll) can't nudge
+         it — the classic iOS fixed-element jitter workaround. will-change:
+         transform was REMOVED: as a permanent layer-keepalive hint it was the
+         prime suspect for accelerated-layer tone shift on iOS, and translate3d
+         alone still promotes the layer in WebKit, so the jitter mitigation
+         stands. If iOS momentum jitter ever returns, re-add `will-change:
+         transform` here — one line.
+         NOTE: on iPadOS/iOS Safari (WebKit bug 297779) the *visual viewport*
+         itself gets displaced while the toolbar minimizes/expands, and no CSS
+         `top` value can cancel that — see the <script> at the end of <body>,
+         which counter-translates this frame from window.visualViewport. */
+      .letter .frame {
+        position: fixed;
+        top: clamp(2rem, 6vw, 5rem);
+        left: 0; right: 0;
+        z-index: 10;
+        -webkit-transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0);
+        background: linear-gradient(
+          to bottom,
+          var(--paper) 0%,
+          var(--paper) 62%,
+          var(--paper-clear) 100%
+        );
+        /* Horizontal padding MUST track body's (--pad-l/--pad-r): the band is
+           full-bleed, but its .frame-inner centers inside this content box —
+           same left edge and same width as body's content box → the date/badge
+           column lands Δ0 on the letter's content column while the wide-viewport
+           left-shift (mirrored) carries them together. */
+        padding: 1.75rem var(--pad-r) 3.5rem var(--pad-l);
+      }
+      /* Opaque strip above the bar. Its height equals the bar's top offset PLUS
+         4rem of headroom that sits off-screen above the viewport edge: the strip
+         still ends exactly at the band's top edge, but if Safari transiently
+         displaces the fixed band downward while its toolbar re-expands, no letter
+         text can leak into the gap above it. */
+      .letter .frame::before {
+        content: ""; position: absolute;
+        top: calc(-1 * clamp(2rem, 6vw, 5rem) - 4rem);
+        left: 0; right: 0;
+        height: calc(clamp(2rem, 6vw, 5rem) + 4rem);
+        background: var(--paper);
+      }
+      .letter .frame-inner {
+        /* max-width matches .letter (calc(36rem + --sheet-grow)) so the fixed
+           band's content grid lands on exactly the letter's left edge at every
+           width (Δ0), and runs wider in lockstep with the sheet — eyebrow rule
+           and badge extend with the block, never detach. */
+        width: 100%; max-width: calc(36rem + var(--sheet-grow)); margin: 0 auto;
+        /* Same indent as .letter's content column (var inherited through the
+           DOM, so eyebrow/badge share the h1/body left edge exactly, Δ0) —
+           MIRRORED: indent now on the RIGHT, so the eyebrow rule's trailing
+           edge stops Δ0 with the column's right edge. */
+        padding-right: var(--indent);
+      }
+      /* No badge on the page (a post with no topic): still reserve the badge
+         line box, so the frame keeps its 148.375px height (== .letter's
+         padding-top) and the frame-inner→h1 gap stays 56.000 — identical to
+         a page that has a badge. Only applied via .no-badge, so pages that DO
+         render a badge are byte-for-byte unchanged. */
+      .letter .frame-inner.no-badge { min-height: calc(148.375px - 1.75rem - 3.5rem); }
+      /* Letterhead mark — the return-address corner of the typed sheet, now a
+         single 'WA🌺FB' mark pinned to the viewport's top-RIGHT corner
+         (MIRRORED from top-left; sheet corner, not the text column), floated
+         ABOVE the band (z 11 vs the frame's 10), so it rests on the frame's
+         opaque top strip: body text can never reach it, and it never collides
+         with the eyebrow rule (different row, and the rule now ends on the
+         column's right edge far to its left) or the badge. Deliberately
+         OUTSIDE .frame — the visualViewport script only reads '.letter .frame',
+         so the compensation no-op stays a no-op.
+         Base right = body's right padding minus the 0.6rem side padding:
+         letter-spacing trails after the last glyph, so only the 0.6rem padding
+         is deducted (glyph adjust = 0) to land the mark on the body's right
+         margin — the exact mirror of the old left-edge formula. The content
+         column stops 3rem short of that margin (see --indent), so the mark
+         reads as the return address in the margin of an indented typed page.
+         NOTE: this uses the SYMMETRIC gutter (literal clamp, NOT --pad-r) on
+         purpose — on wide viewports the sheet shifts left but the return
+         address stays pinned in the viewport's top-right corner, gaining
+         clearance from the eyebrow rather than following the column. */
+      .letter .letterhead {
+        position: fixed;
+        top: clamp(0.5rem, 1.6vw, 1.25rem);
+        right: calc(clamp(1.25rem, 5vw, 4rem) - 0.6rem);
+        z-index: 11;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.72rem; font-weight: 600; letter-spacing: 0.18em;
+        line-height: 1.5; color: var(--muted);
+        text-decoration: none; white-space: nowrap;
+      }
+      .letter .letterhead:hover,
+      .letter .letterhead:focus-visible { color: var(--ink); }
+      .letter .eyebrow {
+        font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.28em; color: var(--hibiscus); margin: 0 0 1.25rem;
+        display: flex; align-items: center; gap: 1rem;
+      }
+      .letter .eyebrow::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+      .letter h1 {
+        font-family: var(--mono);
+        font-weight: 700; letter-spacing: -0.03em; line-height: 1.05;
+        font-size: clamp(2.25rem, 6.5vw, 4rem); margin: 0 0 2rem; text-transform: lowercase;
+      }
+      .letter .body p {
+        /* Typewriter measure: 30rem = 480px = 53 chars at 0.95rem IBM Plex
+           Mono (0.6em advance), narrower than the 36rem column so lines stay
+           a comfortable read. On wide viewports it grows by --sheet-grow in
+           lockstep with the sheet (column = 528+grow, measure = 480+grow →
+           the 48px measure↔column gap is exactly preserved), so the text
+           itself reaches right with the block instead of leaving the sheet's
+           new right room empty. Grow caps at 8rem → 38rem / ~67 chars max,
+           still a comfortable measure and still narrower than the column. */
+        font-size: 0.95rem; line-height: 1.75; margin: 0 0 1.5rem;
+        max-width: calc(30rem + var(--sheet-grow));
+      }
+      .letter .body p:last-child { margin-bottom: 0; }
+      /* Markdown beyond paragraphs on a post page (## headings, lists, bold)
+         — sized to the same 30rem measure as the paragraphs so nothing runs
+         past the text column; UA defaults would be the only unstyled type on
+         an otherwise hand-rolled page. */
+      .letter .body h2 {
+        font-family: var(--mono);
+        font-size: 0.95rem; font-weight: 700; line-height: 1.75;
+        text-transform: uppercase; letter-spacing: 0.16em;
+        margin: 2rem 0 1rem; max-width: calc(30rem + var(--sheet-grow));
+      }
+      .letter .body ul {
+        margin: 0 0 1.5rem; padding-left: 1.5rem;
+        max-width: calc(30rem + var(--sheet-grow));
+      }
+      .letter .body li {
+        font-size: 0.95rem; line-height: 1.75; margin: 0 0 0.5rem;
+      }
+      .letter .body li:last-child { margin-bottom: 0; }
+      .letter .body strong { font-weight: 700; }
+      .letter .signoff {
+        margin-top: 2.5rem; padding-top: 1.5rem; border-top: 2px solid var(--line);
+        font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em;
+        color: var(--muted);
+      }
+      .letter .signoff .name { color: var(--accent); }
+      .letter .placeholder {
+        display: inline-block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.2em;
+        text-transform: uppercase; color: var(--hibiscus-ink); background: var(--hibiscus);
+        padding: 0.3rem 0.6rem;
+      }
+      /* — Right-gutter rail (archive + colophon nav) —
+         Sits entirely in the mirrored sheet's right gutter: its LEFT edge is
+         the letter's right edge + 1.5rem (letter right = 50vw − --sheet-shift
+         + 18rem — the same centering algebra body/.frame use, pad-l cancels),
+         its RIGHT edge is the body's right margin (var(--sheet-pad)), which is
+         also where the WA🌺FB mark's text edge lands. Vertically it starts
+         2rem below the band's box (top = band top + 148.375px frame height +
+         2rem) and below the letterhead, so it clears both at every width, and
+         it is horizontally clear of the letter column at every width.
+         FIXED, like the band and the letterhead: the framing furniture stays
+         put while the letter scrolls beneath it, and the gutter it lives in
+         scrolls nothing. z-index 9 keeps it under the band (z 10) and the
+         letterhead (z 11) — if iOS visualViewport drift ever translates the
+         band downward, the band paints over the rail instead of being pierced.
+         top+bottom bound the box so short landscape viewports clip/scroll it
+         internally rather than pushing it off-screen; content fits at 756/800
+         tall, so no scrollbar appears.
+         Narrow widths (< 60rem, i.e. 756 and 390): the right gutter is gone
+         (≤240px and shrinking toward the letter), so the rail becomes in-flow
+         and stacks under the signoff — the letter's own box, centering,
+         padding-top and band are untouched either way (a static child of
+         .letter changes only its height, never its edges). */
+      .letter .rail {
+        position: fixed;
+        top: calc(clamp(2rem, 6vw, 5rem) + 148.375px + 2rem);
+        bottom: 1.5rem;
+        left: calc(50vw - var(--sheet-shift) + 18rem + 1.5rem);
+        right: var(--sheet-pad);
+        z-index: 9;
+        overflow-y: auto;
+        font-size: 0.72rem;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+      }
+      @media (max-width: 60rem) {
+        .letter .rail {
+          position: static;
+          overflow: visible;
+          margin-top: 2.5rem; padding-top: 1.5rem;
+          border-top: 2px solid var(--line);
+          max-width: calc(30rem + var(--sheet-grow));
+        }
+      }
+      /* Label + trailing rule — the band eyebrow's pattern, now in the same
+         hibiscus pink (rgb(217,60,86)) as the eyebrow itself: 3.68:1 on
+         light paper, 4.16:1 on dark — below AA, chosen deliberately for this
+         element (same tradeoff already accepted for the eyebrow). */
+      .letter .rail-label {
+        display: flex; align-items: center; gap: 0.75rem;
+        margin: 0 0 0.85rem;
+        font-size: 0.66rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.22em; color: var(--hibiscus);
+      }
+      .letter .rail-label::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+      .letter .rail-list { list-style: none; margin: 0; padding: 0; }
+      .letter .rail-item + .rail-item { margin-top: 0.85rem; }
+      /* Entry titles are bold. Published titles are links to their post
+         page; the draft stays plain text (no route, no link — its prose must
+         never ship). Hover/focus flips ink → accent, the same language as
+         the in-body links. */
+      .letter .rail-title {
+        display: block; color: var(--ink); font-weight: 700;
+        line-height: 1.45; text-decoration: none;
+      }
+      .letter a.rail-title:hover,
+      .letter a.rail-title:focus-visible { color: var(--accent); }
+      .letter .rail-meta {
+        display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+        margin-top: 0.25rem;
+        font-size: 0.64rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.14em; color: var(--muted);
+      }
+      /* Topic chip — an area of interest, NOT publication status (no status
+         text or chip is rendered in the rail at all). Reuses the badge's
+         contrast-fixed pair: hibiscus bg rgb(217,60,86) + #070504 ink =
+         4.58:1, legible in both schemes. Uppercase + 700 come from .rail-meta. */
+      .letter .rail-topic {
+        color: var(--hibiscus-ink); background: var(--hibiscus);
+        padding: 0.1rem 0.4rem;
+      }
+      .letter .rail-link {
+        display: inline-block; margin-top: 1.1rem;
+        font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.2em; color: var(--muted); text-decoration: none;
+        border-bottom: 2px solid var(--line); padding-bottom: 0.2rem;
+      }
+      .letter .rail-link:hover,
+      .letter .rail-link:focus-visible { color: var(--ink); border-bottom-color: var(--accent); }
+      /* In-body links (the colophon's way back) — keeps browser-blue out of
+         the design; accent → ink on hover, same language as the letterhead. */
+      .letter .body a {
+        color: var(--accent); text-decoration: none;
+        border-bottom: 1px solid var(--line);
+      }
+      .letter .body a:hover,
+      .letter .body a:focus-visible { color: var(--ink); border-bottom-color: var(--accent); }
+      /* Inline commands stay in Plex Mono (inherit) instead of the UA's
+         generic `code` face; semibold ink keeps them at full contrast. */
+      .letter .body code {
+        font-family: inherit; font-size: inherit; font-weight: 600; color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="letter">
+      <a class="letterhead" href="/">WA🌺FB</a>
+      <div class="frame">
+        <div class:list={['frame-inner', { 'no-badge': !badge }]}>
+          <p class="eyebrow">{eyebrow}</p>
+          {badge && <span class="placeholder">{badge}</span>}
+        </div>
+      </div>
+      <h1>{headline}</h1>
+      <div class="body">
+        <slot />
+      </div>
+      <p class="signoff">— <span class="name">wafb.xyz</span> · durham, nc</p>
+      <nav class="rail" aria-label="archive and colophon">
+        <p class="rail-label">archive</p>
+        <ul class="rail-list">
+          {archive.map((entry) => (
+            <li class="rail-item">
+              {entry.data.publish ? (
+                <a
+                  class="rail-title"
+                  href={`/essays/${entry.slug}/`}
+                  aria-current={entry.slug === currentSlug ? 'page' : undefined}
+                >
+                  {entry.data.title}
+                </a>
+              ) : (
+                <span class="rail-title">{entry.data.title}</span>
+              )}
+              <span class="rail-meta">
+                {entry.data.topic && (
+                  <span class="rail-topic">{entry.data.topic}</span>
+                )}
+                <span class="rail-date">{entry.data.date}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <a class="rail-link" href="/colophon/">colophon</a>
+      </nav>
+    </main>
+    <script>
+      /* Visual-viewport drift compensation — WebKit bug 297779.
+         On iPadOS/iOS Safari the toolbar/keyboard can displace the *visual*
+         viewport relative to the layout viewport; fixed elements then render
+         off their intended screen position and no CSS `top` can cancel that.
+
+         Evidence for the sign: WebKit comment #4 — offsetTop stuck at 24 while
+         a top:0 header sat 24px ABOVE the viewport top ("pushed beyond the
+         visual viewport by exactly 24px"); SO reports of fixed footers showing
+         a gap (moved up); `getBoundingClientRect().top` going negative for a
+         fixed header (Andres Ballester, SO 79753701). Every documented instance
+         is: offsetTop = N > 0 ↔ band rendered N px too HIGH → correct with
+         translateY(+N). If a device ever shows the opposite (drift DOWN while
+         offsetTop > 0), flip the sign of `pan` below — one line.
+
+         Two signals, one transform write per animation frame:
+           pan = visualViewport.offsetTop — the displacement itself. Preferred
+                 whenever |pan| ≥ 1: it is this bug's documented signal and is
+                 immune to getBoundingClientRect noise.
+           R   = base + applied − gBCR.top — residual correction from the
+                 frame's own rect. Used when pan ≈ 0: catches a layout-level
+                 shift the pan signal can't see (toolbar variant with
+                 offsetTop staying 0). getBoundingClientRect() of a fixed
+                 element includes our own transform, so R solves in one step —
+                 no feedback oscillation (verified: after writing T, next R
+                 equals T and the write is skipped).
+
+         No-op guarantees: offsetTop 0 + nothing displaced (Chromium/desktop)
+         → R ≈ 0, the |Δ| < 1px threshold swallows sub-pixel rounding, no
+         inline style is ever written — the CSS translate3d(0,0,0)
+         layer-promotion base stays untouched. Pinch-zoom (scale ≠ 1) skips
+         compensation entirely; the browser owns the viewport then.
+         No visualViewport API → run nothing → current behavior. */
+      (function () {
+        var vv = window.visualViewport;
+        if (!vv) return;
+        var frame = document.querySelector('.letter .frame');
+        if (!frame) return;
+        var base = 0;    // the frame's resolved CSS `top` (clamp at this width)
+        var applied = 0; // px of compensation last written (0 = no inline style)
+        var raf = 0;
+
+        function readBase() {
+          var t = parseFloat(window.getComputedStyle(frame).top);
+          if (isFinite(t)) base = t;
+        }
+
+        function update() {
+          raf = 0;
+          if (Math.abs(vv.scale - 1) > 0.01) {
+            if (applied !== 0) { frame.style.transform = ''; applied = 0; }
+            return;
+          }
+          var pan = vv.offsetTop || 0;
+          var next;
+          if (Math.abs(pan) >= 1) {
+            next = pan;
+          } else {
+            var g = frame.getBoundingClientRect().top;
+            next = base + applied - g;
+          }
+          // Snap sub-pixel residue to a true zero: getComputedStyle().top and
+          // getBoundingClientRect().top round differently (±0.001px), which
+          // would otherwise leave a permanent ~0.0006px inline transform after
+          // a compensation cycle instead of clearing back to the CSS identity.
+          if (Math.abs(next) < 0.5) next = 0;
+          if (Math.abs(next - applied) < 1) return; // sub-pixel: write nothing
+          applied = next;
+          if (applied === 0) frame.style.transform = '';
+          else frame.style.transform = 'translate3d(0,' + applied + 'px,0)';
+        }
+
+        function schedule() {
+          if (raf) return;
+          raf = window.requestAnimationFrame(update);
+        }
+
+        readBase();
+        vv.addEventListener('scroll', schedule, { passive: true });
+        vv.addEventListener('resize', schedule, { passive: true });
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', function () { readBase(); schedule(); }, { passive: true });
+        window.addEventListener('pageshow', schedule);
+        schedule();
+      })();
+    </script>
+  </body>
+</html>

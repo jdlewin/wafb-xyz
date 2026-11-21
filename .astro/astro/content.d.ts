@@ -148,6 +148,13 @@ declare module 'astro:content' {
   collection: "essays";
   data: InferEntrySchema<"essays">
 } & { render(): Render[".md"] };
+"letters-not-feeds.md": {
+	id: "letters-not-feeds.md";
+  slug: "letters-not-feeds";
+  body: string;
+  collection: "essays";
+  data: InferEntrySchema<"essays">
+} & { render(): Render[".md"] };
 "what-this-site-is-for.md": {
 	id: "what-this-site-is-for.md";
   slug: "what-this-site-is-for";
