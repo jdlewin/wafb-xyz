@@ -5,6 +5,12 @@ interface Props {
   /* Band + headline text — passed per page by the route. */
   headline?: string;
   eyebrow?: string;
+  /* Split eyebrow (consulting page): a left label at the sheet's left edge
+     and the URL pinned right, the rule broken once to mark the gutter
+     between the wide letter column and the narrow rail. Pages that don't
+     pass both fall back to the single legacy eyebrow. */
+  eyebrowLeft?: string;
+  eyebrowRight?: string;
   /* Empty string on a page with no badge — the badge element is then not
      rendered at all. */
   badge?: string;
@@ -15,6 +21,8 @@ const {
   headline = 'headline goes here',
   eyebrow = 'Tuesday 2026-11-17',
   badge = 'an open letter',
+  eyebrowLeft = '',
+  eyebrowRight = '',
 } = Astro.props;
 const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
 ---
@@ -94,7 +102,7 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
            jump): it adds +grow to .letter/.frame-inner max-width AND +1·grow
            to --pad-r. The grow terms cancel in the left-edge algebra, so the
            mirrored sheet edge lands x = pad + (viewport − 2·pad − 2·shift −
-           grow − 36rem − grow)/2 (= viewport/2 − shift − 288 − grow): the
+           grow − 38rem − grow)/2 (= viewport/2 − shift − 304 − grow): the
            sheet's LEFT edge sits at a constant 96px across 48rem–80rem — the
            exact mirror of the old constant 96px RIGHT gutter (the two 0.25
            slopes sum to 0.5 and cancel the viewport/2 growth). Above 80rem
@@ -105,7 +113,11 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
            and .frame-inner — the letterhead row rides --pad-l/--pad-r and
            follows the column back to the right by itself (nothing to move). */
         --sheet-pad: clamp(1.25rem, 5vw, 4rem);
-        --sheet-shift: clamp(0px, (100vw - 48rem) * 0.25, 8rem);
+        /* UNMIRROR RENDER (option under review): the left-shift is zeroed, so
+         the sheet recenters and both margins draw from the same pad. Every
+         consumer below reads this variable, so one line moves the sheet,
+         the band, and the eyebrow together. */
+      --sheet-shift: 0px;
         --sheet-grow: clamp(0px, (100vw - 48rem) * 0.25, 8rem);
         --pad-l: var(--sheet-pad);
         --pad-r: calc(var(--sheet-pad) + 2 * var(--sheet-shift) + var(--sheet-grow));
@@ -163,7 +175,7 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
         z-index: 20;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
       }
-      .letter { width: 100%; max-width: calc(36rem + var(--sheet-grow));
+      .letter { width: 100%; max-width: calc(38rem + var(--sheet-grow));
         /* == .frame's height (1.75rem + eyebrow/badge block + 3.5rem), which is
            now fixed and out of flow; keeps h1/body exactly where they were. */
         padding-top: 148.375px;
@@ -175,7 +187,7 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
            keeping eyebrow/badge on exactly the same left edge as h1/body (Δ0)
            and the eyebrow rule ending Δ0 with the column's right edge.
            box-sizing:border-box keeps .letter at its max-width
-           (36rem + --sheet-grow) — only the content column indents, no
+           (38rem + --sheet-grow) — only the content column indents, no
            overflow; the sheet always stays inside the content box, which is
            what leaves the left gutter. The sheet is narrow enough that the
            indent reads as a gutter instead of dissolving into a near-full-width
@@ -247,13 +259,11 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
         background: var(--paper);
       }
       .letter .frame-inner {
-        /* Full band-content width: the rail is gone, so the eyebrow rule runs
-           past the old content column, across the emptied right gutter, to the
-           body's right margin. Left edge stays Δ0 with h1/body via padding-left
-           (mirrored-sheet algebra: letter-left − pad-l, floored at 0 where the
-           letter fills the content box). */
+        /* Rail is gone, so the eyebrow runs the full band width: left edge
+           stays Δ0 with h1/body via the padding-left below, right end runs
+           to the body's right margin. */
         width: 100%; max-width: none; margin: 0;
-        padding-left: max(0px, calc(50vw - var(--sheet-shift) - 18rem - var(--sheet-grow) - var(--pad-l)));
+        padding-left: max(0px, calc(50vw - var(--sheet-shift) - 19rem - var(--sheet-grow) - var(--pad-l)));
         padding-right: 0;
       }
       /* No badge on the page (a post with no topic): still reserve the badge
@@ -268,38 +278,58 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
         letter-spacing: 0.28em; color: var(--hibiscus); margin: 0 0 1.25rem;
         display: flex; align-items: center; gap: 1rem;
       }
-      .letter .eyebrow::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+      .letter .eyebrow.legacy::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+      /* Split eyebrow: two zones. The left zone matches the widened text
+         column exactly (35rem+grow) — label plus a rule ending flush with
+         the body copy. The right zone is a DEFINED column (14rem): stub
+         rule spanning from its left edge, wordmark packed flush right, the
+         trailing letter-spacing compensated so the mark truly meets the
+         edge. Narrow viewports halve the air instead of wrapping: one
+         continuous row at every width. */
+      .letter .eyebrow.split { gap: 0; }
+      .letter .eyebrow .eb-col-left {
+        flex: 0 1 calc(35rem + var(--sheet-grow)); min-width: 0;
+        display: flex; align-items: center; gap: 1rem;
+      }
+      .letter .eyebrow .eb-rule-a { flex: 1 1 auto; min-width: 0; height: 2px; background: var(--line); }
+      .letter .eyebrow .eb-gap { flex: 0 0 1rem; }
+      .letter .eyebrow .eb-col-right {
+        flex: 0 1 14rem; min-width: 0;
+        display: flex; align-items: center; gap: 1rem;
+      }
+      .letter .eyebrow .eb-rule-b { flex: 1 1 auto; min-width: 0; height: 2px; background: var(--line); }
+      @media (max-width: 48rem) {
+        .letter .eyebrow .eb-col-left,
+        .letter .eyebrow .eb-col-right { gap: 0.5rem; }
+        .letter .eyebrow .eb-gap { flex-basis: 0.5rem; }
+      }
+      /* Both ends wear the wordmark color (muted) — consulting matches wafb. */
+      .letter .eyebrow .eb-left { color: var(--muted); flex: none; }
+      .letter .eyebrow .eb-right { color: var(--muted); white-space: nowrap; flex: none; margin-right: -0.28em; }
       .letter h1 {
         font-family: var(--mono);
         font-weight: 700; letter-spacing: -0.03em; line-height: 1.05;
         font-size: clamp(2.25rem, 6.5vw, 4rem); margin: 0 0 2rem; text-transform: lowercase;
       }
       .letter .body p {
-        /* Typewriter measure: 30rem = 480px = 53 chars at 0.95rem IBM Plex
-           Mono (0.6em advance), narrower than the 36rem column so lines stay
-           a comfortable read. On wide viewports it grows by --sheet-grow in
-           lockstep with the sheet (column = 528+grow, measure = 480+grow →
-           the 48px measure↔column gap is exactly preserved), so the text
-           itself reaches right with the block instead of leaving the sheet's
-           new right room empty. Grow caps at 8rem → 38rem / ~67 chars max,
-           still a comfortable measure and still narrower than the column. */
+        /* Typewriter measure = the widened content column: 35rem = 560px /
+           ~61 chars at 0.95rem IBM Plex Mono. Ends flush with the h1 column
+           above it. */
         font-size: 0.95rem; line-height: 1.75; margin: 0 0 1.5rem;
-        max-width: calc(30rem + var(--sheet-grow));
+        max-width: calc(35rem + var(--sheet-grow));
       }
       .letter .body p:last-child { margin-bottom: 0; }
       /* Markdown beyond paragraphs on a post page (## headings, lists, bold)
-         — sized to the same 30rem measure as the paragraphs so nothing runs
-         past the text column; UA defaults would be the only unstyled type on
-         an otherwise hand-rolled page. */
+         — sized to the same full-column measure as the paragraphs. */
       .letter .body h2 {
         font-family: var(--mono);
         font-size: 0.95rem; font-weight: 700; line-height: 1.75;
         text-transform: uppercase; letter-spacing: 0.16em;
-        margin: 2rem 0 1rem; max-width: calc(30rem + var(--sheet-grow));
+        margin: 2rem 0 1rem; max-width: calc(35rem + var(--sheet-grow));
       }
       .letter .body ul {
         margin: 0 0 1.5rem; padding-left: 1.5rem;
-        max-width: calc(30rem + var(--sheet-grow));
+        max-width: calc(35rem + var(--sheet-grow));
       }
       .letter .body li {
         font-size: 0.95rem; line-height: 1.75; margin: 0 0 0.5rem;
@@ -332,7 +362,21 @@ const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
 
       <div class="frame">
         <div class:list={['frame-inner', { 'no-badge': !badge }]}>
-          <p class="eyebrow">{eyebrow}</p>
+          {eyebrowLeft && eyebrowRight ? (
+            <p class="eyebrow split">
+              <span class="eb-col-left">
+                <span class="eb-left">{eyebrowLeft}</span>
+                <span class="eb-rule-a" aria-hidden="true"></span>
+              </span>
+              <span class="eb-gap" aria-hidden="true"></span>
+              <span class="eb-col-right">
+                <span class="eb-rule-b" aria-hidden="true"></span>
+                <span class="eb-right">{eyebrowRight}</span>
+              </span>
+            </p>
+          ) : (
+            <p class="eyebrow legacy">{eyebrow}</p>
+          )}
           {badge && <span class="placeholder">{badge}</span>}
         </div>
       </div>
