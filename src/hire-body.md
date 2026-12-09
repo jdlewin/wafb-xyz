@@ -6,11 +6,9 @@ badge: hire linear
 headline: the first tool to hire
 ---
 
-wafb is a creative workshop and consultancy. Our reason for existing is to help people navigate the adjacent possible. We run in-house experiments and coach organizations of all kinds through what's next.
+wafb is a creative workshop and consultancy. We help people navigate the adjacent possible. We coach organizations of all kinds through what's next.
 
-Two recent additions to our information ecology are blockchains and the large language model. Neither is going back in its box. They're part of the environment we now inhabit — and taking a stance of opposition is simply ignoring the state of nature. A historically unrewarding position.
-
-Getting value from these developments means learning new tricks. It means feeling unsettled and confused and awkward — sensations nobody seeks out. But feeling good in your own skin usually requires some degree of achievement, and nobody looks forward to parting with that feeling either. This is where we come in.
+Getting value from change  means learning new tricks. It means feeling unsettled and confused and awkward — sensations no one seeks out. Feeling good in your own skin usually requires some degree of achievement, and nobody looks forward to parting with that feeling either. This is where we come in.
 
 <!-- TK: Postman quote — drop in when chosen. -->
 
