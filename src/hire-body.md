@@ -18,7 +18,7 @@ Getting value from these developments means learning new tricks. It means feelin
 
 It offers the single best control surface for product and project development. Your team runs on scattered threads, docs, and trackers, and somehow the work keeps getting slower. We fix that in one to three weeks: a one-week sprint with your team, plus remote sessions, and you run on Linear — one surface the work moves across.
 
-**[Book a call](mailto:aloha@jdlew.in?subject=wafb%20consulting%20—%20book%20a%20call)**
+**[Book a call](mailto:jeanine@wafb.xyz?subject=wafb%20consulting%20—%20book%20a%20call)**
 
 ## Two kinds of teams call us.
 
@@ -58,6 +58,4 @@ If you want a new tool without changing how you work, don't book a call. Learnin
 
 Highest bandwidth wins. Thirty minutes: you tell us the size and shape of the work, the toolchain, the friction. We tell you how we'd run it. Within 48 hours you get a statement of work a fourteen-year-old can understand, the metrics we'll be judged against, and straightforward pricing with room to pay flexibly — plus a discount if you'll lend us your logo and a testimonial so we can raise our profile.
 
-**[Book a call](mailto:aloha@jdlew.in?subject=wafb%20consulting%20—%20book%20a%20call)**
-
-[Back to the letter](/).
+**[Book a call](mailto:jeanine@wafb.xyz?subject=wafb%20consulting%20—%20book%20a%20call)**

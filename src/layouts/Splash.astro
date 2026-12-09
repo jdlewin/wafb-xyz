@@ -1,18 +1,13 @@
 ---
-import { getCollection } from 'astro:content';
 interface Props {
   title?: string;
   description?: string;
-  /* Band + headline text. Defaults are the letter page's copy, so '/' is
-     unchanged; /colophon/ passes its own. */
+  /* Band + headline text — passed per page by the route. */
   headline?: string;
   eyebrow?: string;
-  /* Empty string on a page with no badge (a post with no topic) — the badge
-     element is then not rendered at all. */
+  /* Empty string on a page with no badge — the badge element is then not
+     rendered at all. */
   badge?: string;
-  /* Slug of the entry whose rail title is the page you're on — marked with
-     aria-current (attribute only, no visual/geometry change). */
-  currentSlug?: string;
 }
 const {
   title = 'wafb.xyz',
@@ -20,18 +15,8 @@ const {
   headline = 'headline goes here',
   eyebrow = 'Tuesday 2026-11-17',
   badge = 'an open letter',
-  currentSlug = '',
 } = Astro.props;
 const mono = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace';
-/* Archive rail contents — every essay file, newest first. Title links to its
-   /essays/:slug/ page when published and stays plain text when not (a draft
-   must never get a route); the meta line is an optional topic chip + the pub
-   date. Publication status is not shown anywhere here; prose is never
-   rendered here. Status/topic/date come from frontmatter. */
-const essays = await getCollection('essays');
-const archive = [...essays].sort((a, b) =>
-  a.data.date < b.data.date ? 1 : a.data.date > b.data.date ? -1 : 0
-);
 ---
 <!doctype html>
 <html lang="en">
@@ -164,7 +149,7 @@ const archive = [...essays].sort((a, b) =>
            Horizontal: --pad-l/--pad-r — the wide-viewport left-shift
            (mirrored; it lives on --pad-r) lives here and in .frame, so letter
            and band move as one column. */
-        padding: clamp(4rem, 10vw, 7rem) var(--pad-r) clamp(4rem, 10vw, 7rem) var(--pad-l);
+        padding: clamp(2rem, 6vw, 5rem) var(--pad-r) clamp(2rem, 6vw, 5rem) var(--pad-l);
       }
       /* Grain overlay across the WHOLE viewport. z-index 20 puts it above the
          frame band (z 10) and letterhead (z 11): at z-auto the band's opaque
@@ -222,23 +207,16 @@ const archive = [...essays].sort((a, b) =>
          which counter-translates this frame from window.visualViewport. */
       .letter .frame {
         position: fixed;
-        /* — Page headroom under the fixed letterhead row —
-           Was clamp(2rem, 6vw, 5rem) → 32 / 45.359 / 61.438 / 70.797 @
-           390/756/1024/1180, which left only ~1.7px between the old
-           emblem-tipped row and the band. Raised to clamp(4rem, 10vw, 7rem)
-           → 64 / 75.6 / 102.4 / 112 at those widths (≈1.6–2× the old offset):
-           the row now floats in real air — with the emblem gone the row is
-           only 18.672px tall, so clearance to the band is ≥45.3px at EVERY
-           width (it was 1.7px). Choice: kept the same width-only clamp
-           FAMILY (no svh/dvh/vh → Safari's collapsing toolbar can't drag the
-           band during scroll), raised the floor to 4rem so the guarantee holds
-           at all widths, kept a 10vw slope so the gap still grows with the
-           viewport like the old 6vw, and capped at 7rem so ultra-wide screens
-           don't strand the band halfway down the window.
-           THIS EXPRESSION IS REPEATED in body's padding-top, .frame::before
-           and .rail's top — change all four together or the no-load-jump,
-           strip-cover and dateline↔archive Δ0 invariants break. */
-        top: clamp(4rem, 10vw, 7rem);
+        /* — Page headroom above the band —
+           clamp(2rem, 6vw, 5rem) → 32 / 45.359 / 61.438 / 70.797 @
+           390/756/1024/1180. The 4rem-floor raise (Nov 21) existed only to
+           clear the letterhead row; the row is deleted, so the floor reverts
+           and the body copy rides ~30px higher. Width-only clamp FAMILY kept
+           (no svh/dvh/vh → Safari's collapsing toolbar can't drag the band).
+           THIS EXPRESSION IS REPEATED in body's padding-top and
+           .frame::before — change all three together or the no-load-jump and
+           strip-cover invariants break. */
+        top: clamp(2rem, 6vw, 5rem);
         left: 0; right: 0;
         z-index: 10;
         -webkit-transform: translate3d(0, 0, 0);
@@ -263,22 +241,20 @@ const archive = [...essays].sort((a, b) =>
          text can leak into the gap above it. */
       .letter .frame::before {
         content: ""; position: absolute;
-        top: calc(-1 * clamp(4rem, 10vw, 7rem) - 4rem);
+        top: calc(-1 * clamp(2rem, 6vw, 5rem) - 4rem);
         left: 0; right: 0;
-        height: calc(clamp(4rem, 10vw, 7rem) + 4rem);
+        height: calc(clamp(2rem, 6vw, 5rem) + 4rem);
         background: var(--paper);
       }
       .letter .frame-inner {
-        /* max-width matches .letter (calc(36rem + --sheet-grow)) so the fixed
-           band's content grid lands on exactly the letter's left edge at every
-           width (Δ0), and runs wider in lockstep with the sheet — eyebrow rule
-           and badge extend with the block, never detach. */
-        width: 100%; max-width: calc(36rem + var(--sheet-grow)); margin: 0 auto;
-        /* Same indent as .letter's content column (var inherited through the
-           DOM, so eyebrow/badge share the h1/body left edge exactly, Δ0) —
-           MIRRORED: indent now on the RIGHT, so the eyebrow rule's trailing
-           edge stops Δ0 with the column's right edge. */
-        padding-right: var(--indent);
+        /* Full band-content width: the rail is gone, so the eyebrow rule runs
+           past the old content column, across the emptied right gutter, to the
+           body's right margin. Left edge stays Δ0 with h1/body via padding-left
+           (mirrored-sheet algebra: letter-left − pad-l, floored at 0 where the
+           letter fills the content box). */
+        width: 100%; max-width: none; margin: 0;
+        padding-left: max(0px, calc(50vw - var(--sheet-shift) - 18rem - var(--sheet-grow) - var(--pad-l)));
+        padding-right: 0;
       }
       /* No badge on the page (a post with no topic): still reserve the badge
          line box, so the frame keeps its 148.375px height (== .letter's
@@ -286,96 +262,7 @@ const archive = [...essays].sort((a, b) =>
          a page that has a badge. Only applied via .no-badge, so pages that DO
          render a badge are byte-for-byte unchanged. */
       .letter .frame-inner.no-badge { min-height: calc(148.375px - 1.75rem - 3.5rem); }
-      /* — Letterhead row — 1960s reference (name / business / contact on ONE
-         baseline, letter body under that) —
-         THREE cells on that one baseline: LEFT = 'JD Lewin' (the sender —
-         plain text, NO link: a name is a signature, not a destination),
-         CENTER = 'the adjacent possible' (plain text, unchanged), RIGHT =
-         'wafb' — the site mark — which IS the home link (href '/').
-         JUDGMENT CALL: the mark carries the link, the name and tagline stay
-         inert — one obvious home affordance instead of three competing ones,
-         and it mirrors how a real letterhead treats a name (identity, not
-         navigation). The old WA🌺FB wordmark is gone from the row; the
-         hibiscus flower survives only as the chips/dateline/eyebrow/badge
-         elsewhere (untouched here).
-         Source text stays proper case ('JD Lewin', 'wafb') — the row's
-         text-transform: uppercase renders 'JD LEWIN' / 'WAFB', so removing
-         the transform later can never mangle the name.
-         COLOR: --muted rgb(122,106,80) light / rgb(169,152,119) dark — the
-         row is quiet sheet furniture, NOT an accent; hibiscus stays with the
-         eyebrow, dateline, topic chips and badge. Hover/focus on the wafb
-         link still flips to --ink.
-         Weight 500 kept: at 0.66rem the medium keeps 10.56px legible.
-         HORIZONTAL: .letterhead-row pads with --pad-l/--pad-r and .lh-inner
-         reuses .frame-inner's box (max-width calc(36rem + --sheet-grow),
-         margin auto; deliberately NO --indent: this is sheet furniture, not
-         typed content, so it spans the sheet's full width). Consequences:
-         'JD LEWIN' lands Δ0 on the dateline/h1 left edge at every width,
-         'WAFB' ends flush with the sheet's right edge, and .lh-row's right
-         edge is a constant 1.5rem LEFT of the rail's left edge — the row, its
-         4px tap overhang, name, tagline and mark can never touch the rail,
-         band or eyebrow by construction, at any width.
-         VERTICAL: fixed at top 0 (framing furniture; scrolls nothing) with
-         6px of headroom above the line so the caps don't kiss the viewport
-         edge (was 2px — cramped once the band moved away). Height = 6px +
-         one 12.672px baseline row = 18.672px, ending FAR above the band's
-         top edge: the frame's top is now ≥4rem = 64px at every width →
-         ≥45.3px clear everywhere (it was ~1.7px when the emblem set this
-         row's height — the emblem is gone, so NO viewport can close the
-         gap; the row's height is width-independent: fixed font, fixed
-         line-height).
-         z 11 — above the band (10): .frame::before paints opaque paper from
-         4rem above the viewport down to the band's top edge, so anything at
-         z ≤ 10 inside this strip is invisible. Deliberately still OUTSIDE
-         .frame — the visualViewport script reads '.letter .frame' only, so
-         its no-op stays a no-op. */
-      .letter .letterhead-row {
-        position: fixed;
-        top: 0; left: 0; right: 0;
-        z-index: 11;
-        padding: 6px var(--pad-r) 0 var(--pad-l);
-        color: var(--muted);
-        font-size: 0.66rem; font-weight: 500; line-height: 1.2;
-        letter-spacing: 0.2em; text-transform: uppercase;
-        white-space: nowrap;
-      }
-      .letter .lh-inner {
-        display: block;
-        max-width: calc(36rem + var(--sheet-grow)); margin: 0 auto;
-      }
-      /* One baseline across three tracks: name start-aligned in the first
-         1fr, tagline in the auto center track, 'wafb' end-aligned in the
-         trailing 1fr — so the row's outer edges stay flush with the sheet's
-         left/right edges and all three share ONE typographic line (the
-         reference's single row). align-items: baseline (not center) keeps
-         them on one baseline even if their metrics ever differ. */
-      .letter .lh-row {
-        display: grid; grid-template-columns: 1fr auto 1fr;
-        align-items: baseline;
-      }
-      /* The sender's name — plain text, start-aligned so its left edge is Δ0
-         with the dateline/h1 column at every width. */
-      .letter .lh-name { justify-self: start; }
-      .letter .lh-tag { justify-self: center; }
-      /* The 'wafb' mark — the row's ONLY link (home, href '/'). No underline,
-         and `color: inherit` because a bare <a> would otherwise win with the
-         UA's link blue over the inherited --muted. position: relative + the
-         ::after below grow the TAP area: the row line is only ~12.7px tall,
-         so the target extends 6px up / 8px down / 4px each side at zero
-         layout cost — it overlays the empty outer part of the trailing 1fr
-         (the center tag never reaches it; the overhang still stops 20px
-         short of the rail), so taps anywhere near the mark navigate to '/'. */
-      .letter .letterhead {
-        position: relative;
-        justify-self: end;
-        color: inherit; text-decoration: none;
-      }
-      .letter .letterhead::after {
-        content: ""; position: absolute;
-        inset: -6px -4px -8px -4px;
-      }
-      .letter .letterhead:hover,
-      .letter .letterhead:focus-visible { color: var(--ink); }
+
       .letter .eyebrow {
         font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
         letter-spacing: 0.28em; color: var(--hibiscus); margin: 0 0 1.25rem;
@@ -424,153 +311,7 @@ const archive = [...essays].sort((a, b) =>
         text-transform: uppercase; color: var(--hibiscus-ink); background: var(--hibiscus);
         padding: 0.3rem 0.6rem;
       }
-      /* — Right-gutter rail (archive + colophon nav) —
-         Sits entirely in the mirrored sheet's right gutter: its LEFT edge is
-         the letter's right edge + 1.5rem (letter right = 50vw − --sheet-shift
-         + 18rem — the same centering algebra body/.frame use, pad-l cancels),
-         its RIGHT edge is the body's right margin (var(--sheet-pad)), and its
-         box ends a constant 1.5rem left of the gutter — horizontally clear of
-         the letter column, the letterhead row and the band's content at every
-         width.
-         VERTICAL = the spec's dateline ↔ archive row (FLAGGED ASSUMPTION):
-         `top` is derived so the FIRST archive entry starts on the band
-         dateline's line. eyebrow top = band top + 1.75rem frame padding;
-         the first entry sits under .rail-label, whose block is 0.66rem × 1.5
-         line-height (15.84px) + 0.85rem margin (13.6px) = 29.44px, so
-         rail top = band top + 28 − 29.44 = band top − 1.44px, written as
-         −1.4375px (= 92/64px, an exact 1/64px LayoutUnit — see the rule
-         below) so both chains truncate to the same grid point.
-         Both sides of
-         that equation come from the SAME clamp(4rem, 10vw, 7rem) that sets
-         .frame's top — re-derived after the headroom raise: frame top
-         64 / 75.6 / 102.4 / 112 → rail top 62.56 / 74.16 / 100.96 / 110.56
-         @390/756/1024/1180 (the rail is only FIXED at ≥960; the narrower
-         values are the same formula, shown for reference) — so the two lines
-         coincide at every width (Δ0 measured @960/1024/1180, light+dark).
-         Reading
-         across: date left, first archive entry right, one row — like the
-         letterhead reference's single row. (The ARCHIVE label itself then
-         sits in the band's top padding, 28px above that line.) The clamp
-         moved from clamp(2rem, 6vw, 5rem) to clamp(4rem, 10vw, 7rem); the
-         −1.44px DERIVATION did not move (it comes from the frame's own
-         1.75rem padding and the label's 29.44px block, neither of which
-         changed) — only its written constant became −1.4375px so both sides
-         land on the same 1/64px grid (see the rule below), which keeps the
-         row alignment EXACT after the down-shift (Δ0.000 @960/1024/1180).
-         THE OVERLAP FIX: the band is full-width opaque at z 10 (gradient
-         opaque to 62% of the 148.375px frame), so at the old z 9 the band's
-         opaque paper would paint the label AND the first entry out of
-         existence — the rail must paint ABOVE the band here. z 12 does that
-         while body text stays behind both: text is z-auto in the flow, the
-         letter column never reaches the gutter (constant 1.5rem + the 3rem
-         --indent clearance), so text still slides BEHIND the band and can
-         never bleed over band or rail. Also above the letterhead row (z 11),
-         though the two never intersect: the row is 18.672px tall against a
-         band top of ≥64px (≥45.3px clear at every width), and at ≥960 the
-         rail's own top starts ≥75.9px below the row's bottom; x-ranges are
-         disjoint anyway.
-         Tradeoff accepted: under iOS visualViewport drift the band now passes
-         UNDER the rail instead of over it — harmless, since the rail paints
-         no background of its own.
-         FIXED, like the band and the letterhead: the framing furniture stays
-         put while the letter scrolls beneath it, and the gutter it lives in
-         scrolls nothing. The box is 181.8px TALLER than before (it now starts
-         at the dateline instead of 2rem below the band's bottom), so content
-         fits with more room than it used to — no scrollbar. top+bottom bound
-         the box so short landscape viewports clip/scroll it internally rather
-         than pushing it off-screen.
-         Narrow widths (STRICTLY below 960px, i.e. 756 and 390): the right
-         gutter is gone (≤240px and shrinking toward the letter), so the rail
-         becomes in-flow and stacks at the END OF THE LETTER BODY — the
-         footer line is gone; the rail's own 2px top border is the divider. Row
-         alignment is impossible while stacked, so nothing else changes there:
-         the letter's own box, centering, padding-top and band are untouched
-         either way (a static child of .letter changes only its height, never
-         its edges). */
-      .letter .rail {
-        position: fixed;
-        /* band top − (29.44px label block − 28px frame padding) = band top
-           − 1.44px, written as −1.4375px (exactly 92/64px). Chrome
-           truncates BOTH this `top` and .frame's `top` to 1/64px, so with
-           the literal −1.44px (= 92.16/64) the two chains land on different
-           grid points whenever frac(frameTop·64) < 0.16 — which is exactly
-           the integer clamp ends 96px (10vw @960) and 112px (7rem cap
-           ≥1120), and it pushed the first rail title 1/64px = 0.016px above
-           the dateline. At the quantum-exact constant,
-           floor(c·64) − floor((c − K)·64) ≡ 92 at EVERY width, so
-           eyebrow top == first .rail-title top exactly (Δ0.000
-           @960/1024/1180, light+dark). The −1.44px in the derivation above
-           is the arithmetic; this is its grid-exact spelling. MUST keep the
-           same clamp as .frame's top — the dateline↔archive Δ0 is these two
-           expressions together. */
-        top: calc(clamp(4rem, 10vw, 7rem) - 1.4375px);
-        bottom: 1.5rem;
-        left: calc(50vw - var(--sheet-shift) + 18rem + 1.5rem);
-        right: var(--sheet-pad);
-        z-index: 12;
-        overflow-y: auto;
-        font-size: 0.72rem;
-        scrollbar-width: thin;
-        scrollbar-color: var(--line) transparent;
-      }
-      /* Stacked strictly BELOW 960px. Was `max-width: 60rem`, which stacked
-         exactly-960 too — one pixel short of the spec's ≥960 fixed regime;
-         59.9375rem = 959px restores the boundary the spec describes with the
-         stacked design itself unchanged. */
-      @media (max-width: 59.9375rem) {
-        .letter .rail {
-          position: static;
-          overflow: visible;
-          margin-top: 2.5rem; padding-top: 1.5rem;
-          border-top: 2px solid var(--line);
-          max-width: calc(30rem + var(--sheet-grow));
-        }
-      }
-      /* Label + trailing rule — the band eyebrow's pattern, now in the same
-         hibiscus pink (rgb(217,60,86)) as the eyebrow itself: 3.68:1 on
-         light paper, 4.16:1 on dark — below AA, chosen deliberately for this
-         element (same tradeoff already accepted for the eyebrow). */
-      .letter .rail-label {
-        display: flex; align-items: center; gap: 0.75rem;
-        margin: 0 0 0.85rem;
-        font-size: 0.66rem; font-weight: 700; text-transform: uppercase;
-        letter-spacing: 0.22em; color: var(--hibiscus);
-      }
-      .letter .rail-label::after { content: ""; flex: 1; height: 2px; background: var(--line); }
-      .letter .rail-list { list-style: none; margin: 0; padding: 0; }
-      .letter .rail-item + .rail-item { margin-top: 0.85rem; }
-      /* Entry titles are bold. Published titles are links to their post
-         page; the draft stays plain text (no route, no link — its prose must
-         never ship). Hover/focus flips ink → accent, the same language as
-         the in-body links. */
-      .letter .rail-title {
-        display: block; color: var(--ink); font-weight: 700;
-        line-height: 1.45; text-decoration: none;
-      }
-      .letter a.rail-title:hover,
-      .letter a.rail-title:focus-visible { color: var(--accent); }
-      .letter .rail-meta {
-        display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
-        margin-top: 0.25rem;
-        font-size: 0.64rem; font-weight: 700; text-transform: uppercase;
-        letter-spacing: 0.14em; color: var(--muted);
-      }
-      /* Topic chip — an area of interest, NOT publication status (no status
-         text or chip is rendered in the rail at all). Reuses the badge's
-         contrast-fixed pair: hibiscus bg rgb(217,60,86) + #070504 ink =
-         4.58:1, legible in both schemes. Uppercase + 700 come from .rail-meta. */
-      .letter .rail-topic {
-        color: var(--hibiscus-ink); background: var(--hibiscus);
-        padding: 0.1rem 0.4rem;
-      }
-      .letter .rail-link {
-        display: inline-block; margin-top: 1.1rem;
-        font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-        letter-spacing: 0.2em; color: var(--muted); text-decoration: none;
-        border-bottom: 2px solid var(--line); padding-bottom: 0.2rem;
-      }
-      .letter .rail-link:hover,
-      .letter .rail-link:focus-visible { color: var(--ink); border-bottom-color: var(--accent); }
+
       /* In-body links (the colophon's way back) — keeps browser-blue out of
          the design; accent → ink on hover, same language as the letterhead. */
       .letter .body a {
@@ -588,15 +329,7 @@ const archive = [...essays].sort((a, b) =>
   </head>
   <body>
     <main class="letter">
-      <div class="letterhead-row">
-        <div class="lh-inner">
-          <div class="lh-row">
-            <span class="lh-name">JD Lewin</span>
-            <span class="lh-tag">the adjacent possible</span>
-            <a class="letterhead" href="/">wafb</a>
-          </div>
-        </div>
-      </div>
+
       <div class="frame">
         <div class:list={['frame-inner', { 'no-badge': !badge }]}>
           <p class="eyebrow">{eyebrow}</p>
@@ -607,34 +340,7 @@ const archive = [...essays].sort((a, b) =>
       <div class="body">
         <slot />
       </div>
-      <nav class="rail" aria-label="archive and colophon">
-        <p class="rail-label">archive</p>
-        <ul class="rail-list">
-          {archive.map((entry) => (
-            <li class="rail-item">
-              {entry.data.publish ? (
-                <a
-                  class="rail-title"
-                  href={`/essays/${entry.slug}/`}
-                  aria-current={entry.slug === currentSlug ? 'page' : undefined}
-                >
-                  {entry.data.title}
-                </a>
-              ) : (
-                <span class="rail-title">{entry.data.title}</span>
-              )}
-              <span class="rail-meta">
-                {entry.data.topic && (
-                  <span class="rail-topic">{entry.data.topic}</span>
-                )}
-                <span class="rail-date">{entry.data.date}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <a class="rail-link" href="/hire/">hire linear</a>
-        <a class="rail-link" href="/colophon/">colophon</a>
-      </nav>
+
     </main>
     <script>
       /* Visual-viewport drift compensation — WebKit bug 297779.
