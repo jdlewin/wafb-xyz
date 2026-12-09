@@ -8,7 +8,7 @@ headline: the first tool to hire
 
 wafb is a creative workshop and consultancy. We help people navigate the adjacent possible. We coach organizations of all kinds through what's next.
 
-Getting value from change  means learning new tricks. It means feeling unsettled and confused and awkward — sensations no one seeks out. Feeling good in your own skin usually requires some degree of achievement, and nobody looks forward to parting with that feeling either. This is where we come in.
+Getting value from change means learning new tricks. It means feeling unsettled and confused and awkward — sensations no one seeks out. This is where we come in.
 
 <!-- TK: Postman quote — drop in when chosen. -->
 
